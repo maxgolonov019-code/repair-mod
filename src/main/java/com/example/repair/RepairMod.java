@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * /repair <targets>           — чинит предмет в руке у целей
@@ -26,6 +27,12 @@ public class RepairMod implements ModInitializer {
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("repair")
+                    .executes(ctx -> repairSelf(ctx, false))
+                    .then(Commands.literal("@s")
+                            .executes(ctx -> repairSelf(ctx, false))
+                            .then(Commands.literal("all")
+                                    .executes(ctx -> repairSelf(ctx, true)))
+                    )
                     // /repair <targets>  — только предмет в руке
                     .then(Commands.argument("targets", EntityArgument.players())
                             .executes(ctx -> repair(ctx, false))
@@ -38,8 +45,15 @@ public class RepairMod implements ModInitializer {
         });
     }
 
+    private static int repairSelf(CommandContext<CommandSourceStack> ctx, boolean allItems) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return repair(ctx, List.of(ctx.getSource().getPlayerOrException()), allItems);
+    }
+
     private static int repair(CommandContext<CommandSourceStack> ctx, boolean allItems) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "targets");
+        return repair(ctx, EntityArgument.getPlayers(ctx, "targets"), allItems);
+    }
+
+    private static int repair(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players, boolean allItems) {
         CommandSourceStack source = ctx.getSource();
         if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)
                 && (!(source.getEntity() instanceof ServerPlayer self)
