@@ -63,7 +63,7 @@ public class RepairMod implements ModInitializer {
         source.sendSuccess(() -> Component.literal(
                 "Починено " + scope + ": " + count + " шт. у игроков: " + players.size()), true);
 
-        return count;
+        return players.size();
     }
 
     /** Возвращает 1, если предмет был починен, иначе 0. */
