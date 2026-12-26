@@ -1,0 +1,77 @@
+package com.example.repair;
+
+import com.mojang.brigadier.context.CommandContext;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.Collection;
+
+/**
+ * /repair <targets>           — чинит предмет в руке у целей
+ * /repair <targets> all       — чинит все предметы в инвентаре у целей
+ *
+ * Цели: @s, @a, @p, @r, @e[...] или ник игрока.
+ */
+public class RepairMod implements ModInitializer {
+
+    public static final String MOD_ID = "repair-mod";
+
+    @Override
+    public void onInitialize() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            dispatcher.register(Commands.literal("repair")
+                    .requires(src -> src.hasPermission(Commands.LEVEL_GAMEMASTERS))
+
+                    // /repair <targets>  — только предмет в руке
+                    .then(Commands.argument("targets", EntityArgument.players())
+                            .executes(ctx -> repair(ctx, false))
+
+                            // /repair <targets> all  — весь инвентарь
+                            .then(Commands.literal("all")
+                                    .executes(ctx -> repair(ctx, true)))
+                    )
+            );
+        });
+    }
+
+    private static int repair(CommandContext<CommandSourceStack> ctx, boolean allItems) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "targets");
+        CommandSourceStack source = ctx.getSource();
+        int totalRepaired = 0;
+
+        for (ServerPlayer player : players) {
+            if (allItems) {
+                // Инвентарь: основной, броня, левая рука
+                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                    totalRepaired += repairStack(player.getInventory().getItem(i));
+                }
+            } else {
+                totalRepaired += repairStack(player.getMainHandItem());
+            }
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+        }
+
+        final int count = totalRepaired;
+        final String scope = allItems ? "все предметы в инвентаре" : "предмет в руке";
+        source.sendSuccess(() -> Component.literal(
+                "Починено " + scope + ": " + count + " шт. у игроков: " + players.size()), true);
+
+        return count;
+    }
+
+    /** Возвращает 1, если предмет был починен, иначе 0. */
+    private static int repairStack(ItemStack stack) {
+        if (stack.isEmpty() || !stack.isDamageableItem() || stack.getDamageValue() == 0) {
+            return 0;
+        }
+        stack.setDamageValue(0);
+        return 1;
+    }
+}
