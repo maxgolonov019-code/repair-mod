@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -26,7 +27,9 @@ final class HomeMenu extends ChestMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (slotId >= 0 && slotId < homeCount && clickType == ClickType.PICKUP && button == 0) {
             onHomeSelected.accept(slotId);
-            player.closeContainer();
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.closeContainer();
+            }
         }
     }
 
