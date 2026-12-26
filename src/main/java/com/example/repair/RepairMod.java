@@ -26,7 +26,7 @@ public class RepairMod implements ModInitializer {
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("repair")
-                    .requires(src -> src.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 
                     // /repair <targets>  — только предмет в руке
                     .then(Commands.argument("targets", EntityArgument.players())
