@@ -7,9 +7,10 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -60,13 +61,13 @@ final class HomeCommands {
         }
 
         HomeStorage.HomeData home = new HomeStorage.HomeData(
-                player.level().dimension().location().toString(),
+                player.level().dimension().identifier().toString(),
                 player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot());
         try {
             HomeStorage.setHome(player.getUUID(), name, home);
         } catch (IllegalStateException exception) {
-            LOGGER.error("Could not save home '{}' for player {}", name, player.getGameProfile().getName(), exception);
+            LOGGER.error("Could not save home '{}' for player {}", name, player.getGameProfile().name(), exception);
             context.getSource().sendFailure(Component.literal("Не удалось сохранить дом. Проверьте журнал игры."));
             return 0;
         }
@@ -112,23 +113,23 @@ final class HomeCommands {
         List<HomeEntry> entries = new ArrayList<>(homes.size());
         homes.forEach((name, home) -> {
             ItemStack icon = new ItemStack(Items.CHEST);
-            icon.setHoverName(Component.literal(name));
+            icon.set(DataComponents.CUSTOM_NAME, Component.literal(name));
             entries.add(new HomeEntry(name, home, icon));
         });
         return entries;
     }
 
     private static int teleport(ServerPlayer player, String name, HomeStorage.HomeData home) {
-        ResourceLocation dimensionLocation = ResourceLocation.parse(home.dimension);
+        Identifier dimensionLocation = Identifier.parse(home.dimension);
         ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionLocation);
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         ServerLevel targetLevel = server.getLevel(dimension);
         if (targetLevel == null) {
             player.sendSystemMessage(Component.literal("Мир для дома '" + name + "' недоступен."));
             return 0;
         }
 
-        player.teleportTo(targetLevel, home.x, home.y, home.z, Set.of(), home.yaw, home.pitch);
+        player.teleportTo(targetLevel, home.x, home.y, home.z, Set.of(), home.yaw, home.pitch, true);
         player.sendSystemMessage(Component.literal("Вы телепортированы домой: '" + name + "'."));
         return 1;
     }
