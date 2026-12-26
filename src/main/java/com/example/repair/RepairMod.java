@@ -26,8 +26,6 @@ public class RepairMod implements ModInitializer {
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("repair")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-
                     // /repair <targets>  — только предмет в руке
                     .then(Commands.argument("targets", EntityArgument.players())
                             .executes(ctx -> repair(ctx, false))
@@ -43,6 +41,14 @@ public class RepairMod implements ModInitializer {
     private static int repair(CommandContext<CommandSourceStack> ctx, boolean allItems) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "targets");
         CommandSourceStack source = ctx.getSource();
+        if (!source.permissions().hasPermission(Commands.LEVEL_GAMEMASTERS)
+                && (!(source.getEntity() instanceof ServerPlayer self)
+                || players.size() != 1
+                || !players.contains(self))) {
+            source.sendFailure(Component.literal("Only operators can repair other players."));
+            return 0;
+        }
+
         int totalRepaired = 0;
 
         for (ServerPlayer player : players) {
