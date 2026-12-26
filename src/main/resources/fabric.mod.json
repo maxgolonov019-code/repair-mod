@@ -3,7 +3,7 @@
   "id": "repair-mod",
   "version": "${version}",
   "name": "Repair Mod",
-  "description": "Adds /repair command: repair held item or entire inventory for players.",
+  "description": "Adds repair commands and named player homes with a selection menu.",
   "authors": ["You"],
   "license": "MIT",
   "environment": "*",

@@ -3,6 +3,7 @@ package com.example.repair;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -25,7 +26,10 @@ public class RepairMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ServerLifecycleEvents.SERVER_STARTED.register(HomeStorage::load);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> HomeStorage.save());
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            HomeCommands.register(dispatcher);
             dispatcher.register(Commands.literal("repair")
                     .executes(ctx -> repairSelf(ctx, false))
                     .then(Commands.literal("@s")
