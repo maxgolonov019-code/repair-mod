@@ -6,8 +6,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -29,7 +29,6 @@ import java.util.Set;
 
 final class HomeCommands {
     private static final Logger LOGGER = LoggerFactory.getLogger(HomeCommands.class);
-    private static final int MAX_HOMES = 54;
     private static final int MAX_NAME_LENGTH = 32;
 
     private HomeCommands() {}
@@ -51,12 +50,6 @@ final class HomeCommands {
         String name = normalizeName(inputName);
         if (name.isEmpty() || name.length() > MAX_NAME_LENGTH) {
             context.getSource().sendFailure(Component.literal("Название дома должно содержать от 1 до 32 символов."));
-            return 0;
-        }
-
-        Map<String, HomeStorage.HomeData> homes = HomeStorage.getHomes(player.getUUID());
-        if (!homes.containsKey(name) && homes.size() >= MAX_HOMES) {
-            context.getSource().sendFailure(Component.literal("Можно сохранить не больше 54 домов."));
             return 0;
         }
 
@@ -87,15 +80,20 @@ final class HomeCommands {
             return teleport(player, "home", homes.get("home"));
         }
 
-        List<HomeEntry> entries = homeEntries(homes);
+        openHomeMenu(player, homeEntries(homes), 0);
+        return 1;
+    }
+
+    private static void openHomeMenu(ServerPlayer player, List<HomeEntry> entries, int page) {
         player.openMenu(new SimpleMenuProvider(
                 (containerId, inventory, ignoredPlayer) -> new HomeMenu(
                         containerId,
                         inventory,
                         entries,
-                        index -> teleport(player, entries.get(index).name(), entries.get(index).home())),
+                        page,
+                        index -> teleport(player, entries.get(index).name(), entries.get(index).home()),
+                        nextPage -> openHomeMenu(player, entries, nextPage)),
                 Component.empty()));
-        return 1;
     }
 
     private static int teleportNamedHome(CommandContext<CommandSourceStack> context, String inputName) throws CommandSyntaxException {
