@@ -41,7 +41,7 @@ public class RepairMod implements ModInitializer {
     private static int repair(CommandContext<CommandSourceStack> ctx, boolean allItems) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "targets");
         CommandSourceStack source = ctx.getSource();
-        if (!source.permissions().hasPermission(Commands.LEVEL_GAMEMASTERS)
+        if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)
                 && (!(source.getEntity() instanceof ServerPlayer self)
                 || players.size() != 1
                 || !players.contains(self))) {
