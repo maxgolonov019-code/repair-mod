@@ -122,7 +122,7 @@ final class HomeCommands {
     private static int teleport(ServerPlayer player, String name, HomeStorage.HomeData home) {
         Identifier dimensionLocation = Identifier.parse(home.dimension);
         ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, dimensionLocation);
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = player.level().getServer();
         ServerLevel targetLevel = server.getLevel(dimension);
         if (targetLevel == null) {
             player.sendSystemMessage(Component.literal("Мир для дома '" + name + "' недоступен."));
