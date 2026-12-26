@@ -26,6 +26,7 @@ final class HomeMenu extends ChestMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (slotId >= 0 && slotId < homeCount && clickType == ClickType.PICKUP && button == 0) {
             onHomeSelected.accept(slotId);
+            player.closeContainer();
         }
     }
 
