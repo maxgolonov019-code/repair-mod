@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.example.repair.mixin.client",
+  "refmap": "repair-mod.refmap.json",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "LivingEntityRenderStateMixin",
+    "LivingEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "repair-mod:item/full_invisibility_potion"
+  }
+}

@@ -30,6 +30,7 @@ public class RepairMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> HomeStorage.save());
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             HomeCommands.register(dispatcher);
+            TimeCommands.register(dispatcher);
             dispatcher.register(Commands.literal("repair")
                     .executes(ctx -> repairSelf(ctx, false))
                     .then(Commands.literal("@s")
