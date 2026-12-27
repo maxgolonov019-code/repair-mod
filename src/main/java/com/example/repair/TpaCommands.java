@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.Map;
 import java.util.UUID;
@@ -92,7 +93,7 @@ final class TpaCommands {
         }
 
         requester.teleportTo(
-                target.serverLevel(),
+                (ServerLevel) target.level(),
                 target.getX(),
                 target.getY(),
                 target.getZ(),
