@@ -1,0 +1,50 @@
+name: RepairPlugin
+version: '${version}'
+main: com.example.repair.RepairPlugin
+api-version: '1.21.11'
+description: Repair, homes, time, back, and teleport request commands.
+
+commands:
+  repair:
+    description: Repair the held item or all items in an inventory.
+    usage: /repair [player] [all]
+  sethome:
+    description: Save a named home at your current location.
+    usage: /sethome [name]
+  home:
+    description: Teleport to a home or open the home selector.
+    usage: /home [name]
+  back:
+    description: Return to your most recent death location.
+    usage: /back
+  tpa:
+    description: Request to teleport to a player.
+    usage: /tpa <player>
+  tpaccept:
+    description: Accept the pending teleport request.
+    usage: /tpaccept
+  tpdecline:
+    description: Decline the pending teleport request.
+    usage: /tpdecline
+  day:
+    description: Set world time to day.
+  noon:
+    description: Set world time to noon.
+  sunset:
+    description: Set world time to sunset.
+  night:
+    description: Set world time to night.
+  midnight:
+    description: Set world time to midnight.
+  dawn:
+    description: Set world time to dawn.
+  sunrise:
+    description: Set world time to sunrise.
+
+permissions:
+  repairmod.repair.others:
+    description: Repair items in another player's inventory.
+    default: op
+  repairmod.time:
+    description: Change world time using the time commands.
+    default: op
