@@ -3,6 +3,7 @@ package com.example.repair;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,6 +14,9 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * /repair <targets>           — чинит предмет в руке у целей
@@ -23,14 +27,32 @@ import java.util.List;
 public class RepairMod implements ModInitializer {
 
     public static final String MOD_ID = "repair-mod";
+    private static final long REPAIR_COOLDOWN_MS = 30_000L;
+    private static final Map<UUID, Long> REPAIR_COOLDOWNS = new ConcurrentHashMap<>();
 
     @Override
     public void onInitialize() {
-        ServerLifecycleEvents.SERVER_STARTED.register(HomeStorage::load);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> HomeStorage.save());
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            HomeStorage.load(server);
+            BackStorage.load(server);
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            HomeStorage.save();
+            BackStorage.save();
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer player) {
+                BackStorage.setBack(player.getUUID(), new HomeStorage.HomeData(
+                        player.level().dimension().identifier().toString(),
+                        player.getX(), player.getY(), player.getZ(),
+                        player.getYRot(), player.getXRot()));
+            }
+        });
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             HomeCommands.register(dispatcher);
             TimeCommands.register(dispatcher);
+            TpaCommands.register(dispatcher);
+            BackCommands.register(dispatcher);
             dispatcher.register(Commands.literal("repair")
                     .executes(ctx -> repairSelf(ctx, false))
                     .then(Commands.literal("@s")
@@ -60,6 +82,19 @@ public class RepairMod implements ModInitializer {
 
     private static int repair(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players, boolean allItems) {
         CommandSourceStack source = ctx.getSource();
+        if (source.getEntity() instanceof ServerPlayer caller) {
+            long now = System.currentTimeMillis();
+            Long readyAt = REPAIR_COOLDOWNS.get(caller.getUUID());
+            if (readyAt != null) {
+                if (now < readyAt) {
+                    long seconds = (readyAt - now + 999L) / 1000L;
+                    source.sendFailure(Component.literal("Подождите " + seconds + " сек. до следующей починки."));
+                    return 0;
+                }
+                REPAIR_COOLDOWNS.remove(caller.getUUID());
+            }
+        }
+
         if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)
                 && (!(source.getEntity() instanceof ServerPlayer self)
                 || players.size() != 1
@@ -84,6 +119,9 @@ public class RepairMod implements ModInitializer {
         }
 
         final int count = totalRepaired;
+        if (count > 0 && source.getEntity() instanceof ServerPlayer caller) {
+            REPAIR_COOLDOWNS.put(caller.getUUID(), System.currentTimeMillis() + REPAIR_COOLDOWN_MS);
+        }
         final String scope = allItems ? "все предметы в инвентаре" : "предмет в руке";
         source.sendSuccess(() -> Component.literal(
                 "Починено " + scope + ": " + count + " шт. у игроков: " + players.size()), true);
