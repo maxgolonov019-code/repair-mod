@@ -5,18 +5,22 @@
     "component": "minecraft:potion_contents",
     "cases": [
       {
-        "when": {
-          "potion": "repair-mod:full_invisibility"
-        },
+        "when": [
+          {
+            "potion": "repair-mod:full_invisibility"
+          }
+        ],
         "model": {
           "type": "minecraft:model",
           "model": "repair-mod:item/full_invisibility_potion"
         }
       },
       {
-        "when": {
-          "potion": "repair-mod:long_full_invisibility"
-        },
+        "when": [
+          {
+            "potion": "repair-mod:long_full_invisibility"
+          }
+        ],
         "model": {
           "type": "minecraft:model",
           "model": "repair-mod:item/full_invisibility_potion"
