@@ -9,16 +9,9 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "com.example.repair.RepairMod",
-      "com.example.repair.InvisibilityPotions"
+      "com.example.repair.RepairMod"
     ]
   },
-  "mixins": [
-    {
-      "config": "repair-mod.client.mixins.json",
-      "environment": "client"
-    }
-  ],
   "depends": {
     "fabricloader": ">=0.18.0",
     "minecraft": "1.21.11",
