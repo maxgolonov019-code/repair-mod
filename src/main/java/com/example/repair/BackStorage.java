@@ -35,7 +35,7 @@ final class BackStorage {
         return section == null ? null : SavedLocation.read(section);
     }
 
-    private void save() {
+    void save() {
         try {
             data.save(file);
         } catch (IOException exception) {
