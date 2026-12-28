@@ -32,6 +32,7 @@ public class RepairMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        VoidRescue.register();
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             HomeStorage.load(server);
             BackStorage.load(server);

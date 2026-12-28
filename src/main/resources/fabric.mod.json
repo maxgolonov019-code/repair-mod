@@ -3,7 +3,7 @@
   "id": "repair-mod",
   "version": "${version}",
   "name": "Repair Mod",
-  "description": "Adds repair commands and named player homes with a selection menu.",
+  "description": "Adds repair and time commands, player homes, teleport requests, /back, and void rescue.",
   "authors": ["You"],
   "license": "MIT",
   "environment": "*",
