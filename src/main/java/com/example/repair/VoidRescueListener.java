@@ -1,6 +1,9 @@
 package com.example.repair;
 
 import org.bukkit.Location;
+import org.bukkit.ChatColor;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -36,14 +39,32 @@ final class VoidRescueListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
         Location location = event.getTo();
-        if (location == null
-                || location.getY() >= FALL_LIMIT_Y
-                || location.getX() < MIN_X || location.getX() > MAX_X
-                || location.getZ() < MIN_Z || location.getZ() > MAX_Z) {
+        if (location == null || location.getY() >= FALL_LIMIT_Y || !isInSpawnZone(location)) {
             return;
         }
 
         teleportToSafePoint(event.getPlayer(), location);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (isInSpawnZone(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Вы не можете ломать блоки на спавне.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (isInSpawnZone(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Вы не можете ставить блоки на спавне.");
+        }
+    }
+
+    private boolean isInSpawnZone(Location location) {
+        return location.getX() >= MIN_X && location.getX() <= MAX_X
+                && location.getZ() >= MIN_Z && location.getZ() <= MAX_Z;
     }
 
     private boolean teleportToSafePoint(Player player, Location currentLocation) {
