@@ -2,7 +2,7 @@ name: RepairPlugin
 version: '${version}'
 main: com.example.repair.RepairPlugin
 api-version: '1.21.11'
-description: Repair, homes, time, back, and teleport request commands.
+description: Repair, homes, time, back, teleport requests, and a void rescue zone.
 
 commands:
   repair:
