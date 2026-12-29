@@ -4,15 +4,34 @@ import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
+import org.bukkit.plugin.java.JavaPlugin;
 
 final class VoidRescueListener implements Listener {
     private static final double MIN_X = -35.0;
     private static final double MAX_X = 26.0;
     private static final double MIN_Z = -20.0;
     private static final double MAX_Z = 59.0;
-    private static final double FALL_LIMIT_Y = -4.0;
+    private static final double FALL_LIMIT_Y = -21.0;
+
+    private final JavaPlugin plugin;
+
+    VoidRescueListener(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        var player = event.getPlayer();
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                teleportToSafePoint(player, player.getLocation());
+            }
+        });
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
@@ -24,17 +43,21 @@ final class VoidRescueListener implements Listener {
             return;
         }
 
-        Location safeLocation = new Location(
-                location.getWorld(),
+        teleportToSafePoint(event.getPlayer(), location);
+    }
+
+    private boolean teleportToSafePoint(Player player, Location currentLocation) {
+        boolean teleported = player.teleport(new Location(
+                currentLocation.getWorld(),
                 0.0,
                 1.0,
                 0.0,
-                location.getYaw(),
-                location.getPitch());
-        if (!event.getPlayer().teleport(safeLocation)) {
-            return;
+                currentLocation.getYaw(),
+                currentLocation.getPitch()));
+        if (teleported) {
+            player.setFallDistance(0.0f);
+            player.setVelocity(new Vector(0.0, 0.0, 0.0));
         }
-        event.getPlayer().setFallDistance(0.0f);
-        event.getPlayer().setVelocity(new Vector(0.0, 0.0, 0.0));
+        return teleported;
     }
 }

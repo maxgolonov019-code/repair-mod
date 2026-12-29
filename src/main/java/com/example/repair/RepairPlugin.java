@@ -17,7 +17,7 @@ public final class RepairPlugin extends JavaPlugin {
 
         commandHandler = new CommandHandler(this, homeStorage, backStorage);
         Bukkit.getPluginManager().registerEvents(commandHandler, this);
-        Bukkit.getPluginManager().registerEvents(new VoidRescueListener(), this);
+        Bukkit.getPluginManager().registerEvents(new VoidRescueListener(this), this);
 
         for (String command : new String[]{
                 "repair", "sethome", "home", "back", "tpa", "tpaccept", "tpdecline",
