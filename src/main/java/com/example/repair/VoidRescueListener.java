@@ -61,6 +61,7 @@ final class VoidRescueListener implements Listener {
         var player = event.getPlayer();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) {
+                player.getWorld().setTime(1000L);
                 teleportToSafePoint(player, player.getLocation());
             }
             for (World world : Bukkit.getWorlds()) {
