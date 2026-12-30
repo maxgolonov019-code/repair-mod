@@ -37,11 +37,22 @@ final class VoidRescueListener implements Listener {
     private static final int DEATH_ZONE_MAX_X = 25;
     private static final int DEATH_ZONE_MIN_Z = 207;
     private static final int DEATH_ZONE_MAX_Z = 326;
+    private static final int STARTUP_MOB_ZONE_X1 = 35;
+    private static final int STARTUP_MOB_ZONE_Y1 = 0;
+    private static final int STARTUP_MOB_ZONE_Z1 = 333;
+    private static final int STARTUP_MOB_ZONE_X2 = -32;
+    private static final int STARTUP_MOB_ZONE_Y2 = 38;
+    private static final int STARTUP_MOB_ZONE_Z2 = 204;
     private final JavaPlugin plugin;
     private final Map<UUID, BukkitTask> respawnTasks = new HashMap<>();
 
     VoidRescueListener(JavaPlugin plugin) {
         this.plugin = plugin;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (World world : Bukkit.getWorlds()) {
+                removeMobsInProtectedZones(world);
+            }
+        });
     }
 
     @EventHandler
@@ -52,7 +63,7 @@ final class VoidRescueListener implements Listener {
                 teleportToSafePoint(player, player.getLocation());
             }
             for (World world : Bukkit.getWorlds()) {
-                removeMobsInSpawnZone(world);
+                removeMobsInProtectedZones(world);
             }
         });
     }
@@ -98,7 +109,9 @@ final class VoidRescueListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMobSpawn(EntitySpawnEvent event) {
-        if (event.getEntity() instanceof Mob && isInSpawnZone(event.getEntity().getLocation())) {
+        Location location = event.getEntity().getLocation();
+        if (event.getEntity() instanceof Mob
+                && (isInSpawnZone(location) || isInStartupMobZone(location))) {
             event.setCancelled(true);
         }
     }
@@ -112,6 +125,13 @@ final class VoidRescueListener implements Listener {
         return location.getY() < 6
                 && location.getBlockX() >= DEATH_ZONE_MIN_X && location.getBlockX() <= DEATH_ZONE_MAX_X
                 && location.getBlockZ() >= DEATH_ZONE_MIN_Z && location.getBlockZ() <= DEATH_ZONE_MAX_Z;
+    }
+
+    private boolean isInStartupMobZone(Location location) {
+        return isWithin(
+                location.getBlockX(), location.getBlockY(), location.getBlockZ(),
+                STARTUP_MOB_ZONE_X1, STARTUP_MOB_ZONE_Y1, STARTUP_MOB_ZONE_Z1,
+                STARTUP_MOB_ZONE_X2, STARTUP_MOB_ZONE_Y2, STARTUP_MOB_ZONE_Z2);
     }
 
     private void beginDeathSequence(Player player, World world) {
@@ -190,6 +210,25 @@ final class VoidRescueListener implements Listener {
             for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
                 for (var entity : world.getChunkAt(chunkX, chunkZ).getEntities()) {
                     if (entity instanceof Mob && isInSpawnZone(entity.getLocation())) {
+                        entity.remove();
+                    }
+                }
+            }
+        }
+    }
+
+    private void removeMobsInProtectedZones(World world) {
+        removeMobsInSpawnZone(world);
+
+        int minChunkX = Math.floorDiv(Math.min(STARTUP_MOB_ZONE_X1, STARTUP_MOB_ZONE_X2), 16);
+        int maxChunkX = Math.floorDiv(Math.max(STARTUP_MOB_ZONE_X1, STARTUP_MOB_ZONE_X2), 16);
+        int minChunkZ = Math.floorDiv(Math.min(STARTUP_MOB_ZONE_Z1, STARTUP_MOB_ZONE_Z2), 16);
+        int maxChunkZ = Math.floorDiv(Math.max(STARTUP_MOB_ZONE_Z1, STARTUP_MOB_ZONE_Z2), 16);
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                for (var entity : world.getChunkAt(chunkX, chunkZ).getEntities()) {
+                    if (entity instanceof Mob && isInStartupMobZone(entity.getLocation())) {
                         entity.remove();
                     }
                 }
