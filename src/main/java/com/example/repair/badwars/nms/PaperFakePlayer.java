@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.UUID;
 
 @SuppressWarnings("UnstableApiUsage")
-final class PaperFakePlayer implements BadWarsBot {
+public final class PaperFakePlayer implements BadWarsBot {
     private final ServerPlayer handle;
     private final BotConnection connection;
 
@@ -37,12 +37,11 @@ final class PaperFakePlayer implements BadWarsBot {
         this.connection = connection;
     }
 
-    static PaperFakePlayer spawn(Location location, String name, Player skinSource) {
+    public static PaperFakePlayer spawn(Location location, String name, Player skinSource) {
         ServerLevel level = ((CraftWorld) location.getWorld()).getHandle();
         MinecraftServer server = level.getServer();
         ServerPlayer sourceHandle = ((CraftPlayer) skinSource).getHandle();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
-        profile.getProperties().putAll(sourceHandle.getGameProfile().getProperties());
 
         ServerPlayer handle = new StationaryServerPlayer(
                 server, level, profile, sourceHandle.clientInformation());
@@ -84,7 +83,6 @@ final class PaperFakePlayer implements BadWarsBot {
         handle.snapTo(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
         handle.setYHeadRot(location.getYaw());
         handle.setDeltaMovement(Vec3.ZERO);
-        handle.setFallDistance(0.0f);
     }
 
     @Override
