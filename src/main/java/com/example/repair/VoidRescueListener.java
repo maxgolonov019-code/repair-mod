@@ -7,6 +7,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Cat;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -111,9 +112,14 @@ final class VoidRescueListener implements Listener {
     public void onMobSpawn(EntitySpawnEvent event) {
         Location location = event.getEntity().getLocation();
         if (event.getEntity() instanceof Mob
-                && (isInSpawnZone(location) || isInStartupMobZone(location))) {
+                && ((isInSpawnZone(location) && !isBlackCat(event.getEntity()))
+                || isInStartupMobZone(location))) {
             event.setCancelled(true);
         }
+    }
+
+    private boolean isBlackCat(org.bukkit.entity.Entity entity) {
+        return entity instanceof Cat cat && cat.getCatType() == Cat.Type.BLACK;
     }
 
     private boolean isInSpawnZone(Location location) {
@@ -209,7 +215,7 @@ final class VoidRescueListener implements Listener {
         for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
             for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
                 for (var entity : world.getChunkAt(chunkX, chunkZ).getEntities()) {
-                    if (entity instanceof Mob && isInSpawnZone(entity.getLocation())) {
+                    if (entity instanceof Mob && isInSpawnZone(entity.getLocation()) && !isBlackCat(entity)) {
                         entity.remove();
                     }
                 }
