@@ -2,6 +2,7 @@ package com.example.repair;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -11,6 +12,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -70,13 +72,25 @@ final class CompassMenuListener implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (isCompassMenu(event.getView().getTopInventory())) {
             event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory()
+                    && event.getSlot() == 13 && event.getWhoClicked() instanceof Player player) {
+                player.teleportAsync(new Location(player.getWorld(), -108.0, 16.0, 142.0))
+                        .thenAccept(success -> {
+                            if (!success) {
+                                plugin.getLogger().warning("Could not teleport " + player.getName()
+                                        + " from the compass menu.");
+                            }
+                        });
+                player.closeInventory();
+            }
             return;
         }
 
         if (isMenuCompass(event.getCurrentItem()) || isMenuCompass(event.getCursor())
                 || (event.getClickedInventory() instanceof PlayerInventory
                 && event.getSlot() == HOTBAR_SLOT)
-                || event.getHotbarButton() == HOTBAR_SLOT) {
+                || (event.getAction() == InventoryAction.HOTBAR_SWAP
+                && event.getHotbarButton() == HOTBAR_SLOT)) {
             event.setCancelled(true);
         }
     }
@@ -89,8 +103,8 @@ final class CompassMenuListener implements Listener {
         }
 
         for (int rawSlot : event.getRawSlots()) {
-            if (event.getView().convertSlot(rawSlot) == HOTBAR_SLOT
-                    && event.getView().getInventory(rawSlot) instanceof PlayerInventory) {
+            if (event.getView().getInventory(rawSlot) instanceof PlayerInventory
+                    && event.getView().convertSlot(rawSlot) == HOTBAR_SLOT) {
                 event.setCancelled(true);
                 return;
             }
@@ -153,6 +167,7 @@ final class CompassMenuListener implements Listener {
     private ItemStack createCompass() {
         ItemStack compass = new ItemStack(Material.PAPER);
         ItemMeta meta = compass.getItemMeta();
+        meta.displayName(Component.text("Меню"));
         meta.setItemModel(NamespacedKey.minecraft("compass"));
         meta.getPersistentDataContainer().set(compassKey, PersistentDataType.BYTE, (byte) 1);
         compass.setItemMeta(meta);
