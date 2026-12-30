@@ -1,19 +1,21 @@
 package com.example.repair;
 
-import org.bukkit.Location;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.entity.Mob;
-import org.bukkit.entity.Player;
-import org.bukkit.util.Vector;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
 
 final class VoidRescueListener implements Listener {
     private static final double MIN_X = -35.0;
@@ -34,6 +36,9 @@ final class VoidRescueListener implements Listener {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) {
                 teleportToSafePoint(player, player.getLocation());
+            }
+            for (World world : Bukkit.getWorlds()) {
+                removeMobsInSpawnZone(world);
             }
         });
     }
@@ -74,6 +79,23 @@ final class VoidRescueListener implements Listener {
     private boolean isInSpawnZone(Location location) {
         return location.getX() >= MIN_X && location.getX() <= MAX_X
                 && location.getZ() >= MIN_Z && location.getZ() <= MAX_Z;
+    }
+
+    private void removeMobsInSpawnZone(World world) {
+        int minChunkX = Math.floorDiv((int) MIN_X, 16);
+        int maxChunkX = Math.floorDiv((int) MAX_X, 16);
+        int minChunkZ = Math.floorDiv((int) MIN_Z, 16);
+        int maxChunkZ = Math.floorDiv((int) MAX_Z, 16);
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                for (var entity : world.getChunkAt(chunkX, chunkZ).getEntities()) {
+                    if (entity instanceof Mob && isInSpawnZone(entity.getLocation())) {
+                        entity.remove();
+                    }
+                }
+            }
+        }
     }
 
     private boolean teleportToSafePoint(Player player, Location currentLocation) {
