@@ -3,6 +3,7 @@ package com.example.repair;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -10,6 +11,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -45,6 +47,16 @@ final class BadWarsManager implements Listener {
 
     BadWarsManager(JavaPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        player.removeScoreboardTag(LOOKING_TAG);
+        player.removeScoreboardTag("badwars_blue");
+        player.removeScoreboardTag("badwars_red");
+        player.setPlayerListName(player.getName());
+        player.displayName(Component.text(player.getName()));
     }
 
     void queuePlayer(Player player) {
@@ -114,7 +126,7 @@ final class BadWarsManager implements Listener {
                 player.removeScoreboardTag(LOOKING_TAG);
                 player.removeScoreboardTag("badwars_blue");
                 player.removeScoreboardTag("badwars_red");
-                player.setPlayerListName(Component.text(player.getName()));
+                player.setPlayerListName(player.getName());
                 player.displayName(Component.text(player.getName()));
             }
         }
@@ -181,7 +193,7 @@ final class BadWarsManager implements Listener {
         player.addScoreboardTag(teamTag);
         NamedTextColor color = blue ? NamedTextColor.BLUE : NamedTextColor.RED;
         String teamName = blue ? "СИНЯЯ КОМАНДА" : "КРАСНАЯ КОМАНДА";
-        player.setPlayerListName(Component.text(player.getName(), color));
+        player.setPlayerListName((blue ? ChatColor.BLUE : ChatColor.RED) + player.getName());
         player.displayName(Component.text(player.getName(), color));
         player.sendTitle(teamName, "Матч начинается!", 5, 50, 10);
     }
