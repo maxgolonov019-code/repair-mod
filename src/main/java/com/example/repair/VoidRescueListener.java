@@ -23,13 +23,6 @@ final class VoidRescueListener implements Listener {
     private static final double MIN_Z = -20.0;
     private static final double MAX_Z = 59.0;
     private static final double FALL_LIMIT_Y = -21.0;
-    private static final int PLACEMENT_MIN_X = -24;
-    private static final int PLACEMENT_MAX_X = -24;
-    private static final int PLACEMENT_MIN_Y = 7;
-    private static final int PLACEMENT_MAX_Y = 38;
-    private static final int PLACEMENT_MIN_Z = 207;
-    private static final int PLACEMENT_MAX_Z = 327;
-
     private final JavaPlugin plugin;
 
     VoidRescueListener(JavaPlugin plugin) {
@@ -92,9 +85,18 @@ final class VoidRescueListener implements Listener {
     }
 
     private boolean isInSilentPlacementZone(Location location) {
-        return location.getBlockX() >= PLACEMENT_MIN_X && location.getBlockX() <= PLACEMENT_MAX_X
-                && location.getBlockY() >= PLACEMENT_MIN_Y && location.getBlockY() <= PLACEMENT_MAX_Y
-                && location.getBlockZ() >= PLACEMENT_MIN_Z && location.getBlockZ() <= PLACEMENT_MAX_Z;
+        int x = location.getBlockX();
+        int y = location.getBlockY();
+        int z = location.getBlockZ();
+        return isWithin(x, y, z, -24, 38, 327, -24, 7, 207)
+                || isWithin(x, y, z, 26, 38, 207, 26, 6, 327)
+                || isWithin(x, y, z, 26, 6, 327, -24, 38, 327);
+    }
+
+    private boolean isWithin(int x, int y, int z, int x1, int y1, int z1, int x2, int y2, int z2) {
+        return x >= Math.min(x1, x2) && x <= Math.max(x1, x2)
+                && y >= Math.min(y1, y2) && y <= Math.max(y1, y2)
+                && z >= Math.min(z1, z2) && z <= Math.max(z1, z2);
     }
 
     private void removeMobsInSpawnZone(World world) {
