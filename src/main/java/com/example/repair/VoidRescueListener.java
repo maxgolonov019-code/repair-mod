@@ -7,8 +7,10 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -59,6 +61,13 @@ final class VoidRescueListener implements Listener {
         if (isInSpawnZone(event.getBlock().getLocation())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(ChatColor.RED + "Вы не можете ставить блоки на спавне.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMobSpawn(EntitySpawnEvent event) {
+        if (event.getEntity() instanceof Mob && isInSpawnZone(event.getEntity().getLocation())) {
+            event.setCancelled(true);
         }
     }
 
