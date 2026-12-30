@@ -23,6 +23,12 @@ final class VoidRescueListener implements Listener {
     private static final double MIN_Z = -20.0;
     private static final double MAX_Z = 59.0;
     private static final double FALL_LIMIT_Y = -21.0;
+    private static final int PLACEMENT_MIN_X = -24;
+    private static final int PLACEMENT_MAX_X = -24;
+    private static final int PLACEMENT_MIN_Y = 7;
+    private static final int PLACEMENT_MAX_Y = 38;
+    private static final int PLACEMENT_MIN_Z = 207;
+    private static final int PLACEMENT_MAX_Z = 327;
 
     private final JavaPlugin plugin;
 
@@ -63,6 +69,10 @@ final class VoidRescueListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
+        if (isInSilentPlacementZone(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            return;
+        }
         if (isInSpawnZone(event.getBlock().getLocation())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(ChatColor.RED + "Вы не можете ставить блоки на спавне.");
@@ -79,6 +89,12 @@ final class VoidRescueListener implements Listener {
     private boolean isInSpawnZone(Location location) {
         return location.getX() >= MIN_X && location.getX() <= MAX_X
                 && location.getZ() >= MIN_Z && location.getZ() <= MAX_Z;
+    }
+
+    private boolean isInSilentPlacementZone(Location location) {
+        return location.getBlockX() >= PLACEMENT_MIN_X && location.getBlockX() <= PLACEMENT_MAX_X
+                && location.getBlockY() >= PLACEMENT_MIN_Y && location.getBlockY() <= PLACEMENT_MAX_Y
+                && location.getBlockZ() >= PLACEMENT_MIN_Z && location.getBlockZ() <= PLACEMENT_MAX_Z;
     }
 
     private void removeMobsInSpawnZone(World world) {
