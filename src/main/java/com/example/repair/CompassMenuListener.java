@@ -2,7 +2,6 @@ package com.example.repair;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -12,11 +11,9 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -25,7 +22,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.meta.CompassMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -51,19 +47,6 @@ final class CompassMenuListener implements Listener {
     @EventHandler
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         scheduleCompassSetup(event.getPlayer());
-    }
-
-    @EventHandler
-    public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
-        updateCompass(event.getPlayer(), event.getPlayer().getLocation());
-    }
-
-    @EventHandler
-    public void onPlayerMove(PlayerMoveEvent event) {
-        Location destination = event.getTo();
-        if (destination != null) {
-            updateCompass(event.getPlayer(), destination);
-        }
     }
 
     @EventHandler
@@ -143,7 +126,7 @@ final class CompassMenuListener implements Listener {
 
             ItemStack existing = player.getInventory().getItem(0);
             if (isMenuCompass(existing)) {
-                updateCompass(player, player.getLocation());
+                player.getInventory().setItem(0, createCompass());
                 return;
             }
 
@@ -152,45 +135,13 @@ final class CompassMenuListener implements Listener {
                 leftovers.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
             }
 
-            player.getInventory().setItem(0, createCompass(player.getLocation()));
+            player.getInventory().setItem(0, createCompass());
         });
     }
 
-    private void updateCompass(Player player, Location playerLocation) {
-        ItemStack compass = player.getInventory().getItem(0);
-        if (!isMenuCompass(compass)) {
-            return;
-        }
-
-        ItemMeta itemMeta = compass.getItemMeta();
-        if (itemMeta instanceof CompassMeta compassMeta) {
-            Location target = getForwardTarget(playerLocation);
-            Location currentTarget = compassMeta.getLodestone();
-            if (currentTarget != null && currentTarget.getWorld().equals(target.getWorld())
-                    && currentTarget.getBlockX() == target.getBlockX()
-                    && currentTarget.getBlockY() == target.getBlockY()
-                    && currentTarget.getBlockZ() == target.getBlockZ()) {
-                return;
-            }
-            compassMeta.setLodestone(target);
-            compassMeta.setLodestoneTracked(false);
-            compass.setItemMeta(compassMeta);
-        }
-    }
-
-    private Location getForwardTarget(Location playerLocation) {
-        double yawRadians = Math.toRadians(playerLocation.getYaw());
-        double targetX = playerLocation.getX() - Math.sin(yawRadians) * 128.0;
-        double targetZ = playerLocation.getZ() + Math.cos(yawRadians) * 128.0;
-        return new Location(playerLocation.getWorld(), targetX, playerLocation.getY(), targetZ);
-    }
-
-    private ItemStack createCompass(Location playerLocation) {
+    private ItemStack createCompass() {
         ItemStack compass = new ItemStack(Material.COMPASS);
-        CompassMeta meta = (CompassMeta) compass.getItemMeta();
-        meta.displayName(Component.text("Компас"));
-        meta.setLodestone(getForwardTarget(playerLocation));
-        meta.setLodestoneTracked(false);
+        ItemMeta meta = compass.getItemMeta();
         meta.getPersistentDataContainer().set(compassKey, PersistentDataType.BYTE, (byte) 1);
         compass.setItemMeta(meta);
         return compass;
