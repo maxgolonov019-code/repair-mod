@@ -91,7 +91,8 @@ final class VoidRescueListener implements Listener {
         return isWithin(x, y, z, -24, 38, 327, -24, 7, 207)
                 || isWithin(x, y, z, 26, 38, 207, 26, 6, 327)
                 || isWithin(x, y, z, 26, 6, 327, -24, 38, 327)
-                || isWithin(x, y, z, 26, 38, 207, -24, 7, 207);
+                || isWithin(x, y, z, 26, 38, 207, -24, 7, 207)
+                || isWithin(x, y, z, -24, 38, 326, 26, 38, 207);
     }
 
     private boolean isWithin(int x, int y, int z, int x1, int y1, int z1, int x2, int y2, int z2) {
