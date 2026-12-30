@@ -1,7 +1,10 @@
 package com.example.repair;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Mob;
@@ -14,8 +17,15 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
+
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 final class VoidRescueListener implements Listener {
     private static final double MIN_X = -35.0;
@@ -23,7 +33,12 @@ final class VoidRescueListener implements Listener {
     private static final double MIN_Z = -20.0;
     private static final double MAX_Z = 59.0;
     private static final double FALL_LIMIT_Y = -21.0;
+    private static final int DEATH_ZONE_MIN_X = -24;
+    private static final int DEATH_ZONE_MAX_X = 25;
+    private static final int DEATH_ZONE_MIN_Z = 207;
+    private static final int DEATH_ZONE_MAX_Z = 326;
     private final JavaPlugin plugin;
+    private final Map<UUID, BukkitTask> respawnTasks = new HashMap<>();
 
     VoidRescueListener(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -45,11 +60,20 @@ final class VoidRescueListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
         Location location = event.getTo();
+        if (location != null && isInDeathZoneBelowPlatform(location)) {
+            beginDeathSequence(event.getPlayer(), location.getWorld());
+            return;
+        }
         if (location == null || location.getY() >= FALL_LIMIT_Y || !isInSpawnZone(location)) {
             return;
         }
 
         teleportToSafePoint(event.getPlayer(), location);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        cancelRespawn(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -82,6 +106,61 @@ final class VoidRescueListener implements Listener {
     private boolean isInSpawnZone(Location location) {
         return location.getX() >= MIN_X && location.getX() <= MAX_X
                 && location.getZ() >= MIN_Z && location.getZ() <= MAX_Z;
+    }
+
+    private boolean isInDeathZoneBelowPlatform(Location location) {
+        return location.getY() < 6
+                && location.getBlockX() >= DEATH_ZONE_MIN_X && location.getBlockX() <= DEATH_ZONE_MAX_X
+                && location.getBlockZ() >= DEATH_ZONE_MIN_Z && location.getBlockZ() <= DEATH_ZONE_MAX_Z;
+    }
+
+    private void beginDeathSequence(Player player, World world) {
+        UUID playerId = player.getUniqueId();
+        if (respawnTasks.containsKey(playerId)) {
+            return;
+        }
+
+        player.setGameMode(GameMode.SPECTATOR);
+        if (!player.teleport(new Location(world, 1.0, 37.0, 267.0))) {
+            player.setGameMode(GameMode.SURVIVAL);
+            plugin.getLogger().warning("Could not teleport " + player.getName() + " to the death spectator point.");
+            return;
+        }
+        player.showTitle(Title.title(
+                Component.text("Вы умерли"),
+                Component.empty(),
+                Title.Times.times(Duration.ZERO, Duration.ofSeconds(5), Duration.ZERO)));
+        player.sendActionBar(Component.text("Возрождение через 5 секунд"));
+
+        int[] secondsLeft = {5};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline()) {
+                cancelRespawn(playerId);
+                return;
+            }
+
+            secondsLeft[0]--;
+            if (secondsLeft[0] <= 0) {
+                cancelRespawn(playerId);
+                player.sendActionBar(Component.empty());
+                player.setGameMode(GameMode.SURVIVAL);
+                if (!player.teleport(new Location(world, 1.0, 14.0, 225.0))) {
+                    plugin.getLogger().warning("Could not teleport " + player.getName() + " to the death respawn point.");
+                }
+                player.setFallDistance(0.0f);
+                player.setVelocity(new Vector(0.0, 0.0, 0.0));
+                return;
+            }
+            player.sendActionBar(Component.text("Возрождение через " + secondsLeft[0] + " сек."));
+        }, 20L, 20L);
+        respawnTasks.put(playerId, task);
+    }
+
+    private void cancelRespawn(UUID playerId) {
+        BukkitTask task = respawnTasks.remove(playerId);
+        if (task != null) {
+            task.cancel();
+        }
     }
 
     private boolean isInSilentPlacementZone(Location location) {
