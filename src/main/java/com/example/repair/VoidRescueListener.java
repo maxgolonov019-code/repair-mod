@@ -243,13 +243,13 @@ final class VoidRescueListener implements Listener {
     }
 
     private boolean teleportToSafePoint(Player player, Location currentLocation) {
-        boolean teleported = player.teleport(new Location(
-                currentLocation.getWorld(),
-                0.0,
-                1.0,
-                0.0,
-                currentLocation.getYaw(),
-                currentLocation.getPitch()));
+        Location safeLocation = new Location(currentLocation.getWorld(), 0.0, 1.0, 0.0);
+        Vector cameraDirection = new Location(currentLocation.getWorld(), 0.0, 2.0, 13.0)
+                .toVector()
+                .subtract(safeLocation.toVector().add(new Vector(0.0, player.getEyeHeight(), 0.0)));
+        safeLocation.setDirection(cameraDirection);
+
+        boolean teleported = player.teleport(safeLocation);
         if (teleported) {
             player.setFallDistance(0.0f);
             player.setVelocity(new Vector(0.0, 0.0, 0.0));
