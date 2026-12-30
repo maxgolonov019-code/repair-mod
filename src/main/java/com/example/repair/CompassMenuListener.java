@@ -38,10 +38,12 @@ final class CompassMenuListener implements Listener {
 
     private final JavaPlugin plugin;
     private final NamespacedKey compassKey;
+    private final BadWarsManager badWarsManager;
 
-    CompassMenuListener(JavaPlugin plugin) {
+    CompassMenuListener(JavaPlugin plugin, BadWarsManager badWarsManager) {
         this.plugin = plugin;
         this.compassKey = new NamespacedKey(plugin, "spawn_menu_compass");
+        this.badWarsManager = badWarsManager;
     }
 
     @EventHandler
@@ -74,14 +76,8 @@ final class CompassMenuListener implements Listener {
             event.setCancelled(true);
             if (event.getClickedInventory() == event.getView().getTopInventory()
                     && event.getSlot() == 13 && event.getWhoClicked() instanceof Player player) {
-                player.teleportAsync(new Location(player.getWorld(), -108.0, 16.0, 142.0))
-                        .thenAccept(success -> {
-                            if (!success) {
-                                plugin.getLogger().warning("Could not teleport " + player.getName()
-                                        + " from the compass menu.");
-                            }
-                        });
                 player.closeInventory();
+                badWarsManager.queuePlayer(player);
             }
             return;
         }
@@ -156,6 +152,7 @@ final class CompassMenuListener implements Listener {
                 return;
             }
             if (existing != null && !existing.getType().isAir()) {
+                inventory.setItem(HOTBAR_SLOT, null);
                 Map<Integer, ItemStack> leftovers = inventory.addItem(existing);
                 leftovers.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
             }

@@ -7,6 +7,7 @@ public final class RepairPlugin extends JavaPlugin {
     private HomeStorage homeStorage;
     private BackStorage backStorage;
     private CommandHandler commandHandler;
+    private BadWarsManager badWarsManager;
 
     @Override
     public void onEnable() {
@@ -16,9 +17,11 @@ public final class RepairPlugin extends JavaPlugin {
         backStorage.load();
 
         commandHandler = new CommandHandler(this, homeStorage, backStorage);
+        badWarsManager = new BadWarsManager(this);
         Bukkit.getPluginManager().registerEvents(commandHandler, this);
         Bukkit.getPluginManager().registerEvents(new VoidRescueListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new CompassMenuListener(this), this);
+        Bukkit.getPluginManager().registerEvents(badWarsManager, this);
+        Bukkit.getPluginManager().registerEvents(new CompassMenuListener(this, badWarsManager), this);
 
         for (String command : new String[]{
                 "repair", "sethome", "home", "back", "tpa", "tpaccept", "tpdecline",
@@ -38,6 +41,9 @@ public final class RepairPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (badWarsManager != null) {
+            badWarsManager.shutdown();
+        }
         if (homeStorage != null) {
             homeStorage.save();
         }
