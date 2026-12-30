@@ -32,6 +32,7 @@ import java.util.Map;
 
 final class CompassMenuListener implements Listener {
     private static final int MENU_SIZE = 27;
+    private static final int HOTBAR_SLOT = 4;
 
     private final JavaPlugin plugin;
     private final NamespacedKey compassKey;
@@ -74,8 +75,8 @@ final class CompassMenuListener implements Listener {
 
         if (isMenuCompass(event.getCurrentItem()) || isMenuCompass(event.getCursor())
                 || (event.getClickedInventory() instanceof PlayerInventory
-                && event.getSlot() == 0)
-                || event.getHotbarButton() == 0) {
+                && event.getSlot() == HOTBAR_SLOT)
+                || event.getHotbarButton() == HOTBAR_SLOT) {
             event.setCancelled(true);
         }
     }
@@ -88,7 +89,7 @@ final class CompassMenuListener implements Listener {
         }
 
         for (int rawSlot : event.getRawSlots()) {
-            if (event.getView().convertSlot(rawSlot) == 0
+            if (event.getView().convertSlot(rawSlot) == HOTBAR_SLOT
                     && event.getView().getInventory(rawSlot) instanceof PlayerInventory) {
                 event.setCancelled(true);
                 return;
@@ -128,24 +129,31 @@ final class CompassMenuListener implements Listener {
                 return;
             }
 
-            ItemStack existing = player.getInventory().getItem(0);
-            if (isMenuCompass(existing)) {
-                player.getInventory().setItem(0, createCompass());
-                return;
+            PlayerInventory inventory = player.getInventory();
+            for (int slot = 0; slot < inventory.getSize(); slot++) {
+                if (slot != HOTBAR_SLOT && isMenuCompass(inventory.getItem(slot))) {
+                    inventory.clear(slot);
+                }
             }
 
+            ItemStack existing = inventory.getItem(HOTBAR_SLOT);
+            if (isMenuCompass(existing)) {
+                inventory.setItem(HOTBAR_SLOT, createCompass());
+                return;
+            }
             if (existing != null && !existing.getType().isAir()) {
-                Map<Integer, ItemStack> leftovers = player.getInventory().addItem(existing);
+                Map<Integer, ItemStack> leftovers = inventory.addItem(existing);
                 leftovers.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
             }
 
-            player.getInventory().setItem(0, createCompass());
+            inventory.setItem(HOTBAR_SLOT, createCompass());
         });
     }
 
     private ItemStack createCompass() {
-        ItemStack compass = new ItemStack(Material.COMPASS);
+        ItemStack compass = new ItemStack(Material.PAPER);
         ItemMeta meta = compass.getItemMeta();
+        meta.setItemModel(NamespacedKey.minecraft("compass"));
         meta.getPersistentDataContainer().set(compassKey, PersistentDataType.BYTE, (byte) 1);
         compass.setItemMeta(meta);
         return compass;
@@ -177,7 +185,7 @@ final class CompassMenuListener implements Listener {
     }
 
     private boolean isMenuCompass(ItemStack item) {
-        if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) {
+        if (item == null || !item.hasItemMeta()) {
             return false;
         }
         return item.getItemMeta().getPersistentDataContainer().has(compassKey, PersistentDataType.BYTE);
