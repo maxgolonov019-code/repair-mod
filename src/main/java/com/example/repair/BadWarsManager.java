@@ -16,11 +16,18 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -37,16 +44,26 @@ final class BadWarsManager implements Listener {
     };
 
     private final JavaPlugin plugin;
-    private final List<UUID> players = new ArrayList<>(MAX_PLAYERS);
+    private final BadWarsBotService botService;
+    private final List<Participant> players = new ArrayList<>(MAX_PLAYERS);
     private final List<BukkitTask> generatorTasks = new ArrayList<>();
+    private final Scoreboard scoreboard;
+    private final Team blueTeam;
+    private final Team redTeam;
+    private final Map<String, String> previousTeams = new HashMap<>();
+    private final Set<String> managedEntries = new HashSet<>();
 
     private Phase phase = Phase.IDLE;
     private World arenaWorld;
     private BukkitTask countdownTask;
     private int secondsUntilStart;
 
-    BadWarsManager(JavaPlugin plugin) {
+    BadWarsManager(JavaPlugin plugin, BadWarsBotService botService) {
         this.plugin = plugin;
+        this.botService = botService;
+        scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        blueTeam = getOrCreateTeam("repairbw_blue", ChatColor.BLUE);
+        redTeam = getOrCreateTeam("repairbw_red", ChatColor.RED);
     }
 
     @EventHandler
@@ -55,12 +72,15 @@ final class BadWarsManager implements Listener {
         player.removeScoreboardTag(LOOKING_TAG);
         player.removeScoreboardTag("badwars_blue");
         player.removeScoreboardTag("badwars_red");
+        removeFromGameTeam(player.getName());
         player.setPlayerListName(player.getName());
         player.displayName(Component.text(player.getName()));
     }
 
     void queuePlayer(Player player) {
-        if (phase == Phase.RUNNING || phase == Phase.COUNTDOWN || players.contains(player.getUniqueId())) {
+        if (phase == Phase.RUNNING || phase == Phase.COUNTDOWN
+                || players.stream().anyMatch(participant -> !participant.isBot()
+                && participant.player().getUniqueId().equals(player.getUniqueId()))) {
             player.sendMessage(Component.text("Сейчас нельзя присоединиться к поиску игры.", NamedTextColor.RED));
             return;
         }
@@ -81,10 +101,23 @@ final class BadWarsManager implements Listener {
         }
 
         player.addScoreboardTag(LOOKING_TAG);
-        players.add(player.getUniqueId());
+        players.add(new Participant(player, null));
         phase = Phase.WAITING;
+
+        if (players.size() == 1) {
+            Optional<BadWarsBot> testBot = botService.spawn(lobby, player);
+            testBot.ifPresent(bot -> {
+                Player botPlayer = bot.player();
+                botPlayer.addScoreboardTag(LOOKING_TAG);
+                players.add(new Participant(botPlayer, bot));
+            });
+        }
+
         player.sendMessage(Component.text("Вы добавлены в очередь BadWars (" + players.size() + "/" + MAX_PLAYERS + ").",
                 NamedTextColor.GREEN));
+        if (players.size() == MAX_PLAYERS && players.get(1).isBot()) {
+            player.sendMessage(Component.text("Тестовый бот добавлен в очередь.", NamedTextColor.GRAY));
+        }
 
         if (players.size() == MAX_PLAYERS) {
             startCountdown();
@@ -95,24 +128,9 @@ final class BadWarsManager implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        if (phase == Phase.RUNNING || !players.remove(event.getPlayer().getUniqueId())) {
-            return;
-        }
-
-        event.getPlayer().removeScoreboardTag(LOOKING_TAG);
-        cancelCountdown();
-        if (players.isEmpty()) {
-            phase = Phase.IDLE;
-            arenaWorld = null;
-            return;
-        }
-
-        phase = Phase.WAITING;
-        Player remainingPlayer = Bukkit.getPlayer(players.getFirst());
-        if (remainingPlayer != null) {
-            remainingPlayer.sendMessage(Component.text("Игрок покинул очередь. Ожидаем второго игрока.",
-                    NamedTextColor.YELLOW));
-            remainingPlayer.sendActionBar(Component.text("Ожидание второго игрока...", NamedTextColor.YELLOW));
+        if (phase != Phase.RUNNING && players.stream().anyMatch(participant ->
+                !participant.isBot() && participant.player().getUniqueId().equals(event.getPlayer().getUniqueId()))) {
+            resetWaitingQueue();
         }
     }
 
@@ -120,17 +138,12 @@ final class BadWarsManager implements Listener {
         cancelCountdown();
         generatorTasks.forEach(BukkitTask::cancel);
         generatorTasks.clear();
-        for (UUID playerId : players) {
-            Player player = Bukkit.getPlayer(playerId);
-            if (player != null) {
-                player.removeScoreboardTag(LOOKING_TAG);
-                player.removeScoreboardTag("badwars_blue");
-                player.removeScoreboardTag("badwars_red");
-                player.setPlayerListName(player.getName());
-                player.displayName(Component.text(player.getName()));
-            }
+        for (Participant participant : List.copyOf(players)) {
+            clearParticipant(participant, false);
         }
         players.clear();
+        botService.shutdown();
+        restoreScoreboardTeams();
         phase = Phase.IDLE;
         arenaWorld = null;
     }
@@ -151,16 +164,13 @@ final class BadWarsManager implements Listener {
     }
 
     private void showCountdown() {
-        for (UUID playerId : players) {
-            Player player = Bukkit.getPlayer(playerId);
-            if (player != null) {
-                player.showTitle(net.kyori.adventure.title.Title.title(
-                        Component.text("Матч начнётся через " + secondsUntilStart, NamedTextColor.YELLOW),
-                        Component.empty(),
-                        net.kyori.adventure.title.Title.Times.times(
-                                Duration.ZERO, Duration.ofSeconds(1), Duration.ZERO)));
+        for (Participant participant : players) {
+            participant.player().showTitle(net.kyori.adventure.title.Title.title(
+                    Component.text("Матч начнётся через " + secondsUntilStart, NamedTextColor.YELLOW),
+                    Component.empty(),
+                    net.kyori.adventure.title.Title.Times.times(
+                            Duration.ZERO, Duration.ofSeconds(1), Duration.ZERO)));
             }
-        }
     }
 
     private void startMatch() {
@@ -169,9 +179,9 @@ final class BadWarsManager implements Listener {
             return;
         }
 
-        Player first = Bukkit.getPlayer(players.get(0));
-        Player second = Bukkit.getPlayer(players.get(1));
-        if (first == null || second == null) {
+        Participant first = players.get(0);
+        Participant second = players.get(1);
+        if (!first.isAvailable() || !second.isAvailable()) {
             resetWaitingQueue();
             return;
         }
@@ -187,22 +197,27 @@ final class BadWarsManager implements Listener {
         startResourceGenerators();
     }
 
-    private void assignTeam(Player player, boolean blue) {
+    private void assignTeam(Participant participant, boolean blue) {
+        Player player = participant.player();
         player.removeScoreboardTag(LOOKING_TAG);
         String teamTag = blue ? "badwars_blue" : "badwars_red";
         player.addScoreboardTag(teamTag);
         NamedTextColor color = blue ? NamedTextColor.BLUE : NamedTextColor.RED;
         String teamName = blue ? "СИНЯЯ КОМАНДА" : "КРАСНАЯ КОМАНДА";
+        addToGameTeam(player.getName(), blue ? blueTeam : redTeam);
         player.setPlayerListName((blue ? ChatColor.BLUE : ChatColor.RED) + player.getName());
         player.displayName(Component.text(player.getName(), color));
         player.sendTitle(teamName, "Матч начинается!", 5, 50, 10);
     }
 
-    private void teleportToTeamSpawn(Player player, boolean blue) {
+    private void teleportToTeamSpawn(Participant participant, boolean blue) {
+        Player player = participant.player();
         Location spawn = blue
                 ? new Location(arenaWorld, 1.0, 13.0, 309.0)
                 : new Location(arenaWorld, 1.0, 13.0, 225.0);
-        if (!player.teleport(spawn)) {
+        if (participant.isBot()) {
+            participant.bot().teleport(spawn);
+        } else if (!player.teleport(spawn)) {
             plugin.getLogger().warning("Could not teleport " + player.getName() + " to the BadWars team spawn.");
         }
     }
@@ -245,16 +260,78 @@ final class BadWarsManager implements Listener {
 
     private void resetWaitingQueue() {
         cancelCountdown();
-        for (UUID playerId : players) {
-            Player player = Bukkit.getPlayer(playerId);
-            if (player != null) {
-                player.removeScoreboardTag(LOOKING_TAG);
+        for (Participant participant : List.copyOf(players)) {
+            Player player = participant.player();
+            clearParticipant(participant, true);
+            if (!participant.isBot() && player.isOnline()) {
                 player.sendMessage(Component.text("Поиск игры отменён.", NamedTextColor.RED));
             }
         }
         players.clear();
         phase = Phase.IDLE;
         arenaWorld = null;
+    }
+
+    private Team getOrCreateTeam(String name, ChatColor color) {
+        Team team = scoreboard.getTeam(name);
+        if (team == null) {
+            team = scoreboard.registerNewTeam(name);
+        }
+        team.setColor(color);
+        team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
+        return team;
+    }
+
+    private void addToGameTeam(String entry, Team team) {
+        Team previous = scoreboard.getEntryTeam(entry);
+        if (previous != null && previous != team) {
+            previousTeams.putIfAbsent(entry, previous.getName());
+            previous.removeEntry(entry);
+        }
+        team.addEntry(entry);
+        managedEntries.add(entry);
+    }
+
+    private void removeFromGameTeam(String entry) {
+        Team team = scoreboard.getEntryTeam(entry);
+        if (team == blueTeam || team == redTeam) {
+            team.removeEntry(entry);
+            managedEntries.remove(entry);
+            String previousName = previousTeams.remove(entry);
+            Team previous = previousName == null ? null : scoreboard.getTeam(previousName);
+            if (previous != null) {
+                previous.addEntry(entry);
+            }
+        }
+    }
+
+    private void clearParticipant(Participant participant, boolean removeTeam) {
+        Player player = participant.player();
+        player.removeScoreboardTag(LOOKING_TAG);
+        player.removeScoreboardTag("badwars_blue");
+        player.removeScoreboardTag("badwars_red");
+        if (removeTeam) {
+            removeFromGameTeam(player.getName());
+        }
+        if (participant.isBot()) {
+            botService.remove(participant.bot());
+        } else if (player.isOnline()) {
+            player.setPlayerListName(player.getName());
+            player.displayName(Component.text(player.getName()));
+        }
+    }
+
+    private void restoreScoreboardTeams() {
+        for (String entry : Set.copyOf(managedEntries)) {
+            removeFromGameTeam(entry);
+        }
+        for (Team team : List.of(blueTeam, redTeam)) {
+            if (scoreboard.getTeam(team.getName()) == team) {
+                team.unregister();
+            }
+        }
+        managedEntries.clear();
+        previousTeams.clear();
     }
 
     private void cancelCountdown() {
@@ -269,5 +346,15 @@ final class BadWarsManager implements Listener {
         WAITING,
         COUNTDOWN,
         RUNNING
+    }
+
+    private record Participant(Player player, BadWarsBot bot) {
+        private boolean isBot() {
+            return bot != null;
+        }
+
+        private boolean isAvailable() {
+            return isBot() ? bot.isValid() : player.isOnline();
+        }
     }
 }

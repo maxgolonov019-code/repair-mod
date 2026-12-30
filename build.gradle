@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'io.papermc.paperweight.userdev' version '2.0.0-beta.24'
 }
 
 group = 'com.example.repair'
@@ -18,7 +19,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly "io.papermc.paper:paper-api:${project.paper_version}"
+    paperweight.paperDevBundle("${project.paper_version}")
 }
 
 processResources {
@@ -35,4 +36,21 @@ tasks.withType(JavaCompile).configureEach {
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.register('verifyNoServerClassesInJar') {
+    dependsOn tasks.named('jar')
+    doLast {
+        def forbiddenPrefixes = ['net/minecraft/', 'org/bukkit/craftbukkit/', 'com/mojang/']
+        def jarFile = tasks.named('jar').get().archiveFile.get().asFile
+        zipTree(jarFile).visit { details ->
+            if (!details.isDirectory() && forbiddenPrefixes.any { details.relativePath.pathString.startsWith(it) }) {
+                throw new GradleException("Server class packaged into plugin JAR: ${details.relativePath}")
+            }
+        }
+    }
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('verifyNoServerClassesInJar')
 }
