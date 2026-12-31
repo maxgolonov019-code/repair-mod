@@ -34,13 +34,13 @@ import java.util.concurrent.ThreadLocalRandom;
 final class BadWarsManager implements Listener {
     private static final int MAX_PLAYERS = 2;
     private static final String LOOKING_TAG = "looking";
-    private static final int[][] BLUE_IRON_GENERATOR = {{1, 13, 313}};
-    private static final int[][] RED_IRON_GENERATOR = {{1, 13, 221}};
+    private static final int[][] BLUE_IRON_GENERATOR = {{1, 14, 313}};
+    private static final int[][] RED_IRON_GENERATOR = {{1, 14, 221}};
     private static final int[][] EMERALD_GENERATORS = {
-            {5, 14, 261}, {-3, 14, 261}, {-3, 14, 273}, {5, 14, 273}
+            {5, 15, 261}, {-3, 15, 261}, {-3, 15, 273}, {5, 15, 273}
     };
     private static final int[][] DIAMOND_GENERATORS = {
-            {13, 13, 250}, {-11, 13, 250}, {-11, 13, 283}, {13, 13, 283}, {1, 13, 267}
+            {13, 14, 250}, {-11, 14, 250}, {-11, 14, 283}, {13, 14, 283}, {1, 14, 267}
     };
 
     private final JavaPlugin plugin;
@@ -93,7 +93,7 @@ final class BadWarsManager implements Listener {
             return;
         }
 
-        Location lobby = new Location(arenaWorld, -108.0, 16.0, 142.0);
+        Location lobby = new Location(arenaWorld, -108.0, 17.0, 142.0);
         if (!player.teleport(lobby)) {
             player.sendMessage(Component.text("Не удалось переместить вас в лобби.", NamedTextColor.RED));
             plugin.getLogger().warning("Could not teleport " + player.getName() + " to the BadWars lobby.");
@@ -213,8 +213,8 @@ final class BadWarsManager implements Listener {
     private void teleportToTeamSpawn(Participant participant, boolean blue) {
         Player player = participant.player();
         Location spawn = blue
-                ? new Location(arenaWorld, 1.0, 13.0, 309.0)
-                : new Location(arenaWorld, 1.0, 13.0, 225.0);
+                ? new Location(arenaWorld, 1.0, 14.0, 309.0)
+                : new Location(arenaWorld, 1.0, 14.0, 225.0);
         if (participant.isBot()) {
             participant.bot().teleport(spawn);
         } else if (!player.teleport(spawn)) {
