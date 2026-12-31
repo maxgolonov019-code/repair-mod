@@ -325,12 +325,10 @@ final class BadWarsManager implements Listener {
 
     private void spawnAt(Material material, int[][] positions) {
         int startIndex = material == Material.DIAMOND ? diamondGeneratorCursor : 0;
-        if (material == Material.DIAMOND) {
-            diamondGeneratorCursor = (diamondGeneratorCursor + 1) % positions.length;
-        }
 
         for (int offset = 0; offset < positions.length; offset++) {
-            int[] position = positions[(startIndex + offset) % positions.length];
+            int positionIndex = (startIndex + offset) % positions.length;
+            int[] position = positions[positionIndex];
             String positionKey = generatorLocation(position);
             String countScope = isTeamResource(material) ? positionKey : null;
             if (countGeneratedResources(material, countScope) >= resourceLimit(material)
@@ -344,6 +342,9 @@ final class BadWarsManager implements Listener {
             item.getPersistentDataContainer().set(generatorLocationKey, PersistentDataType.STRING, positionKey);
             item.setVelocity(new Vector(0.0, 0.0, 0.0));
             item.setPickupDelay(0);
+            if (material == Material.DIAMOND) {
+                diamondGeneratorCursor = (positionIndex + 1) % positions.length;
+            }
         }
     }
 
