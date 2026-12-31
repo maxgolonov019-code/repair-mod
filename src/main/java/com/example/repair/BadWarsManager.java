@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -14,6 +15,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Scoreboard;
@@ -45,6 +47,7 @@ final class BadWarsManager implements Listener {
 
     private final JavaPlugin plugin;
     private final BadWarsBotService botService;
+    private final NamespacedKey generatorResourceKey;
     private final List<Participant> players = new ArrayList<>(MAX_PLAYERS);
     private final List<BukkitTask> generatorTasks = new ArrayList<>();
     private final Scoreboard scoreboard;
@@ -61,6 +64,7 @@ final class BadWarsManager implements Listener {
     BadWarsManager(JavaPlugin plugin, BadWarsBotService botService) {
         this.plugin = plugin;
         this.botService = botService;
+        generatorResourceKey = new NamespacedKey(plugin, "badwars_generator_resource");
         scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
         blueTeam = getOrCreateTeam("repairbw_blue", ChatColor.BLUE);
         redTeam = getOrCreateTeam("repairbw_red", ChatColor.RED);
@@ -268,6 +272,11 @@ final class BadWarsManager implements Listener {
     }
 
     private void clearGeneratorResources() {
+        for (Item item : arenaWorld.getEntitiesByClass(Item.class)) {
+            if (item.getPersistentDataContainer().has(generatorResourceKey, PersistentDataType.BYTE)) {
+                item.remove();
+            }
+        }
         clearResourcesAt(BLUE_IRON_GENERATOR);
         clearResourcesAt(RED_IRON_GENERATOR);
         clearResourcesAt(EMERALD_GENERATORS);
@@ -313,12 +322,36 @@ final class BadWarsManager implements Listener {
 
     private void spawnAt(Material material, int[][] positions) {
         for (int[] position : positions) {
+            if (countGeneratedResources(material) >= resourceLimit(material)) {
+                return;
+            }
             Location location = new Location(arenaWorld,
                     position[0] + 0.5, position[1] + 0.5, position[2] + 0.5);
             Item item = arenaWorld.dropItem(location, new ItemStack(material));
+            item.getPersistentDataContainer().set(generatorResourceKey, PersistentDataType.BYTE, (byte) 1);
             item.setVelocity(new Vector(0.0, 0.0, 0.0));
             item.setPickupDelay(0);
         }
+    }
+
+    private int countGeneratedResources(Material material) {
+        int count = 0;
+        for (Item item : arenaWorld.getEntitiesByClass(Item.class)) {
+            if (item.getItemStack().getType() == material
+                    && item.getPersistentDataContainer().has(generatorResourceKey, PersistentDataType.BYTE)) {
+                count += item.getItemStack().getAmount();
+            }
+        }
+        return count;
+    }
+
+    private int resourceLimit(Material material) {
+        return switch (material) {
+            case IRON_INGOT -> 40;
+            case GOLD_INGOT -> 8;
+            case EMERALD, DIAMOND -> 4;
+            default -> throw new IllegalArgumentException("Unsupported BadWars generator resource: " + material);
+        };
     }
 
     private void resetWaitingQueue() {
