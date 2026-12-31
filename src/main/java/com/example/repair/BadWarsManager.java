@@ -191,10 +191,25 @@ final class BadWarsManager implements Listener {
         assignTeam(first, firstIsBlue);
         assignTeam(second, !firstIsBlue);
 
-        teleportToTeamSpawn(first, firstIsBlue);
-        teleportToTeamSpawn(second, !firstIsBlue);
-        spawnInitialResources();
-        startResourceGenerators();
+        boolean firstTeleported = teleportToTeamSpawn(first, firstIsBlue);
+        boolean secondTeleported = teleportToTeamSpawn(second, !firstIsBlue);
+        if (!firstTeleported || !secondTeleported) {
+            resetWaitingQueue();
+            return;
+        }
+
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (phase != Phase.RUNNING) {
+                return;
+            }
+            if (!isAtTeamSpawn(first, firstIsBlue) || !isAtTeamSpawn(second, !firstIsBlue)) {
+                plugin.getLogger().warning("BadWars resources were not started because a participant did not reach their team island.");
+                resetWaitingQueue();
+                return;
+            }
+            spawnInitialResources();
+            startResourceGenerators();
+        });
     }
 
     private void assignTeam(Participant participant, boolean blue) {
@@ -210,16 +225,36 @@ final class BadWarsManager implements Listener {
         player.sendTitle(teamName, "Матч начинается!", 5, 50, 10);
     }
 
-    private void teleportToTeamSpawn(Participant participant, boolean blue) {
+    private boolean teleportToTeamSpawn(Participant participant, boolean blue) {
         Player player = participant.player();
-        Location spawn = blue
-                ? new Location(arenaWorld, 1.0, 14.0, 309.0)
-                : new Location(arenaWorld, 1.0, 14.0, 225.0);
+        Location spawn = teamSpawn(blue);
         if (participant.isBot()) {
             participant.bot().teleport(spawn);
+            return true;
         } else if (!player.teleport(spawn)) {
             plugin.getLogger().warning("Could not teleport " + player.getName() + " to the BadWars team spawn.");
+            return false;
         }
+        return true;
+    }
+
+    private Location teamSpawn(boolean blue) {
+        return blue
+                ? new Location(arenaWorld, 1.0, 14.0, 309.0)
+                : new Location(arenaWorld, 1.0, 14.0, 225.0);
+    }
+
+    private boolean isAtTeamSpawn(Participant participant, boolean blue) {
+        if (!participant.isAvailable()) {
+            return false;
+        }
+        Player player = participant.player();
+        Location location = player.getLocation();
+        Location spawn = teamSpawn(blue);
+        return location.getWorld() == arenaWorld
+                && location.getBlockX() == spawn.getBlockX()
+                && location.getBlockY() == spawn.getBlockY()
+                && location.getBlockZ() == spawn.getBlockZ();
     }
 
     private void spawnInitialResources() {
