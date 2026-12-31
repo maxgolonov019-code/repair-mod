@@ -61,6 +61,7 @@ final class BadWarsManager implements Listener {
     private World arenaWorld;
     private BukkitTask countdownTask;
     private int secondsUntilStart;
+    private int diamondGeneratorCursor;
 
     BadWarsManager(JavaPlugin plugin, BadWarsBotService botService) {
         this.plugin = plugin;
@@ -323,7 +324,13 @@ final class BadWarsManager implements Listener {
     }
 
     private void spawnAt(Material material, int[][] positions) {
-        for (int[] position : positions) {
+        int startIndex = material == Material.DIAMOND ? diamondGeneratorCursor : 0;
+        if (material == Material.DIAMOND) {
+            diamondGeneratorCursor = (diamondGeneratorCursor + 1) % positions.length;
+        }
+
+        for (int offset = 0; offset < positions.length; offset++) {
+            int[] position = positions[(startIndex + offset) % positions.length];
             String positionKey = generatorLocation(position);
             String countScope = isTeamResource(material) ? positionKey : null;
             if (countGeneratedResources(material, countScope) >= resourceLimit(material)
