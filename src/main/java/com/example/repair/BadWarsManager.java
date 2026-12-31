@@ -48,6 +48,7 @@ final class BadWarsManager implements Listener {
     private final JavaPlugin plugin;
     private final BadWarsBotService botService;
     private final NamespacedKey generatorResourceKey;
+    private final NamespacedKey generatorLocationKey;
     private final List<Participant> players = new ArrayList<>(MAX_PLAYERS);
     private final List<BukkitTask> generatorTasks = new ArrayList<>();
     private final Scoreboard scoreboard;
@@ -65,6 +66,7 @@ final class BadWarsManager implements Listener {
         this.plugin = plugin;
         this.botService = botService;
         generatorResourceKey = new NamespacedKey(plugin, "badwars_generator_resource");
+        generatorLocationKey = new NamespacedKey(plugin, "badwars_generator_location");
         scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
         blueTeam = getOrCreateTeam("repairbw_blue", ChatColor.BLUE);
         redTeam = getOrCreateTeam("repairbw_red", ChatColor.RED);
@@ -322,27 +324,43 @@ final class BadWarsManager implements Listener {
 
     private void spawnAt(Material material, int[][] positions) {
         for (int[] position : positions) {
-            if (countGeneratedResources(material) >= resourceLimit(material)) {
-                return;
+            String generatorLocation = isTeamResource(material) ? generatorLocation(position) : null;
+            if (countGeneratedResources(material, generatorLocation) >= resourceLimit(material)) {
+                continue;
             }
             Location location = new Location(arenaWorld,
                     position[0] + 0.5, position[1] + 0.5, position[2] + 0.5);
             Item item = arenaWorld.dropItem(location, new ItemStack(material));
             item.getPersistentDataContainer().set(generatorResourceKey, PersistentDataType.BYTE, (byte) 1);
+            item.getPersistentDataContainer().set(generatorLocationKey, PersistentDataType.STRING,
+                    generatorLocation(position));
             item.setVelocity(new Vector(0.0, 0.0, 0.0));
             item.setPickupDelay(0);
         }
     }
 
-    private int countGeneratedResources(Material material) {
+    private int countGeneratedResources(Material material, String generatorLocation) {
         int count = 0;
         for (Item item : arenaWorld.getEntitiesByClass(Item.class)) {
-            if (item.getItemStack().getType() == material
-                    && item.getPersistentDataContainer().has(generatorResourceKey, PersistentDataType.BYTE)) {
-                count += item.getItemStack().getAmount();
+            if (item.getItemStack().getType() != material
+                    || !item.getPersistentDataContainer().has(generatorResourceKey, PersistentDataType.BYTE)) {
+                continue;
             }
+            if (generatorLocation != null && !generatorLocation.equals(
+                    item.getPersistentDataContainer().get(generatorLocationKey, PersistentDataType.STRING))) {
+                continue;
+            }
+            count += item.getItemStack().getAmount();
         }
         return count;
+    }
+
+    private boolean isTeamResource(Material material) {
+        return material == Material.IRON_INGOT || material == Material.GOLD_INGOT;
+    }
+
+    private String generatorLocation(int[] position) {
+        return position[0] + ":" + position[1] + ":" + position[2];
     }
 
     private int resourceLimit(Material material) {
