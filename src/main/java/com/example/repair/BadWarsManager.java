@@ -35,7 +35,7 @@ final class BadWarsManager implements Listener {
     private static final int MAX_PLAYERS = 2;
     private static final String LOOKING_TAG = "looking";
     private static final int[][] BLUE_IRON_GENERATOR = {{1, 14, 313}};
-    private static final int[][] RED_IRON_GENERATOR = {{1, 14, 221}};
+    private static final int[][] RED_IRON_GENERATOR = {{1, 14, 222}};
     private static final int[][] EMERALD_GENERATORS = {
             {5, 15, 261}, {-3, 15, 261}, {-3, 15, 273}, {5, 15, 273}
     };
@@ -207,6 +207,7 @@ final class BadWarsManager implements Listener {
                 resetWaitingQueue();
                 return;
             }
+            clearGeneratorResources();
             spawnInitialResources();
             startResourceGenerators();
         });
@@ -266,6 +267,32 @@ final class BadWarsManager implements Listener {
         spawnAt(Material.DIAMOND, DIAMOND_GENERATORS);
     }
 
+    private void clearGeneratorResources() {
+        clearResourcesAt(BLUE_IRON_GENERATOR);
+        clearResourcesAt(RED_IRON_GENERATOR);
+        clearResourcesAt(EMERALD_GENERATORS);
+        clearResourcesAt(DIAMOND_GENERATORS);
+    }
+
+    private void clearResourcesAt(int[][] positions) {
+        for (int[] position : positions) {
+            Location center = new Location(arenaWorld,
+                    position[0] + 0.5, position[1] + 0.5, position[2] + 0.5);
+            for (var entity : arenaWorld.getNearbyEntities(center, 1.5, 1.5, 1.5)) {
+                if (entity instanceof Item item && isGeneratorResource(item.getItemStack().getType())) {
+                    item.remove();
+                }
+            }
+        }
+    }
+
+    private boolean isGeneratorResource(Material material) {
+        return material == Material.IRON_INGOT
+                || material == Material.GOLD_INGOT
+                || material == Material.EMERALD
+                || material == Material.DIAMOND;
+    }
+
     private void startResourceGenerators() {
         scheduleGenerator(Material.IRON_INGOT, 20L, BLUE_IRON_GENERATOR);
         scheduleGenerator(Material.IRON_INGOT, 20L, RED_IRON_GENERATOR);
@@ -286,7 +313,8 @@ final class BadWarsManager implements Listener {
 
     private void spawnAt(Material material, int[][] positions) {
         for (int[] position : positions) {
-            Location location = new Location(arenaWorld, position[0], position[1], position[2]);
+            Location location = new Location(arenaWorld,
+                    position[0] + 0.5, position[1] + 0.5, position[2] + 0.5);
             Item item = arenaWorld.dropItem(location, new ItemStack(material));
             item.setVelocity(new Vector(0.0, 0.0, 0.0));
             item.setPickupDelay(0);
