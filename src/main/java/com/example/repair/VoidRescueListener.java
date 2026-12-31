@@ -171,7 +171,8 @@ final class VoidRescueListener implements Listener {
                 cancelRespawn(playerId);
                 player.sendActionBar(Component.empty());
                 player.setGameMode(GameMode.SURVIVAL);
-                if (!player.teleport(new Location(world, 1.0, 14.0, 225.0))) {
+                double respawnZ = player.getScoreboardTags().contains("badwars_blue") ? 309.0 : 225.0;
+                if (!player.teleport(new Location(world, 1.0, 14.0, respawnZ))) {
                     plugin.getLogger().warning("Could not teleport " + player.getName() + " to the death respawn point.");
                 }
                 player.setFallDistance(0.0f);

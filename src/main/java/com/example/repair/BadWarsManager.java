@@ -42,7 +42,7 @@ final class BadWarsManager implements Listener {
             {5, 15, 261}, {-3, 15, 261}, {-3, 15, 273}, {5, 15, 273}
     };
     private static final int[][] DIAMOND_GENERATORS = {
-            {13, 14, 250}, {-11, 14, 250}, {-11, 14, 283}, {13, 14, 283}, {1, 14, 267}
+            {1, 14, 267}, {13, 14, 250}, {-11, 14, 250}, {-11, 14, 283}, {13, 14, 283}
     };
 
     private final JavaPlugin plugin;
@@ -324,16 +324,17 @@ final class BadWarsManager implements Listener {
 
     private void spawnAt(Material material, int[][] positions) {
         for (int[] position : positions) {
-            String generatorLocation = isTeamResource(material) ? generatorLocation(position) : null;
-            if (countGeneratedResources(material, generatorLocation) >= resourceLimit(material)) {
+            String positionKey = generatorLocation(position);
+            String countScope = isTeamResource(material) ? positionKey : null;
+            if (countGeneratedResources(material, countScope) >= resourceLimit(material)
+                    || (!isTeamResource(material) && countGeneratedResources(material, positionKey) > 0)) {
                 continue;
             }
             Location location = new Location(arenaWorld,
                     position[0] + 0.5, position[1] + 0.5, position[2] + 0.5);
             Item item = arenaWorld.dropItem(location, new ItemStack(material));
             item.getPersistentDataContainer().set(generatorResourceKey, PersistentDataType.BYTE, (byte) 1);
-            item.getPersistentDataContainer().set(generatorLocationKey, PersistentDataType.STRING,
-                    generatorLocation(position));
+            item.getPersistentDataContainer().set(generatorLocationKey, PersistentDataType.STRING, positionKey);
             item.setVelocity(new Vector(0.0, 0.0, 0.0));
             item.setPickupDelay(0);
         }
