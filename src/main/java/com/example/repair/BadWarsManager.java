@@ -298,7 +298,7 @@ final class BadWarsManager implements Listener {
         scheduleGenerator(Material.IRON_INGOT, 20L, RED_IRON_GENERATOR);
         scheduleGenerator(Material.GOLD_INGOT, 360L, BLUE_IRON_GENERATOR);
         scheduleGenerator(Material.GOLD_INGOT, 360L, RED_IRON_GENERATOR);
-        scheduleGenerator(Material.EMERALD, 900L, EMERALD_GENERATORS);
+        scheduleGenerator(Material.EMERALD, 80L * 20L, EMERALD_GENERATORS);
         scheduleGenerator(Material.DIAMOND, 600L, DIAMOND_GENERATORS);
     }
 
